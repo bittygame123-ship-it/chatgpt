@@ -17490,7 +17490,7 @@ RegistrationKey = "settings/menu/keybind",
 })
 
 v121:SetFeatureEnabled(true)
-v121:SetShowInList(stateData == nil or stateData.MenuKeybindInList ~= false, true)
+v121:SetShowInList(stateData ~= nil and stateData.MenuKeybindInList == true, true)
 v121:Set({ Key = arg.Keybind, Mode = v121.Value.Mode }, true)
 
 v121:Connect(v121.ShowInListChanged, function(menuKeybindInList)
@@ -66341,7 +66341,7 @@ do
         if ok and ok2 and type(id) == "string" and id ~= "" then K.LithiumLogo = id end
     end
 end
-K.LithiumLogo = "rbxassetid://105696917730833"
+K.LithiumLogo = "rbxthumb://type=Asset&id=105696917730833&w=420&h=420"
 
 --  Untitled Hub Rivals error reporter needs a sink; ours prints to the F9 console.
 tbl17.b().use({ Report = function(_, e)
