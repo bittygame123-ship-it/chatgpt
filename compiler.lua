@@ -912,11 +912,12 @@ function M.compile_source(src, source_path)
   local binpath = temp_path("bc")
   local errpath = temp_path("err")
   local cmd
+  local batpath
   if package.config:sub(1, 1) == "\\" then
     -- Use a temporary batch file so cmd.exe parses executable and file paths
     -- exactly once. os.execute() itself invokes cmd.exe on Windows; nesting
     -- another cmd /c causes the leading-quote corruption seen with paths on E:.
-    local batpath = temp_path("cmd")
+    batpath = temp_path("cmd")
     local function batch_path(path)
       path = tostring(path):gsub("/", "\\\\")
       assert(not path:find('"', 1, true), "quotes are not supported in compiler paths")
