@@ -913,22 +913,29 @@ function M.compile_source(src, source_path)
   local errpath = temp_path("err")
   local cmd
   if package.config:sub(1, 1) == "\\" then
-    -- cmd.exe needs the executable path quoted inside a single outer
-    -- command string. Do not pass already-quoted command_path() values here.
-    local function cmd_path(path)
-      path = tostring(path):gsub("\\", "/")
+    -- Use a temporary batch file so cmd.exe parses executable and file paths
+    -- exactly once. os.execute() itself invokes cmd.exe on Windows; nesting
+    -- another cmd /c causes the leading-quote corruption seen with paths on E:.
+    local batpath = temp_path("cmd")
+    local function batch_path(path)
+      path = tostring(path):gsub("/", "\\\\")
       assert(not path:find('"', 1, true), "quotes are not supported in compiler paths")
-      return path
+      return '"' .. path .. '"'
     end
-    cmd = string.format('cmd /d /s /c ""%s" --binary -O0 "%s" > "%s" 2> "%s""',
-      cmd_path(LUAU_COMPILE), cmd_path(source_path),
-      cmd_path(binpath), cmd_path(errpath))
+    local bf = assert(io.open(batpath, "wb"))
+    bf:write("@echo off\r\n")
+    bf:write(batch_path(LUAU_COMPILE), " --binary -O0 ",
+      batch_path(source_path), " > ", batch_path(binpath),
+      " 2> ", batch_path(errpath), "\r\n")
+    bf:close()
+    cmd = 'call "' .. batpath:gsub("/", "\\\\") .. '"'
   else
     cmd = string.format("%s --binary -O0 %s > %s 2> %s",
       command_path(LUAU_COMPILE), command_path(source_path),
       command_path(binpath), command_path(errpath))
   end
   local ok, why, code = os.execute(cmd)
+  if package.config:sub(1, 1) == "\\" then os.remove(batpath) end
   local g = io.open(binpath, "rb")
   local data = g and g:read("*a") or ""
   if g then g:close() end
