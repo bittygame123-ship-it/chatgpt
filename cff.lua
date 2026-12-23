@@ -1279,20 +1279,32 @@ function Flattener:render_dispatcher(S, entry)
   else
     out[#out + 1] = "while true do"
   end
+
+  -- Snapshot the state once per iteration, then use independent if statements.
+  -- A single enormous if/elseif chain can exceed Luau's parser recursion limit
+  -- when flattening large scripts. The snapshot ensures a state transition
+  -- never executes a second state's body in the same iteration.
+  local dispatch_name = self.A:new_name()
+  local matched_name = self.A:new_name()
+  out[#out + 1] = "local " .. dispatch_name .. " = " .. S.svar
+  out[#out + 1] = "local " .. matched_name .. " = false"
+
   local order = {}
   for i, st in ipairs(S.states) do order[i] = st end
   for i = #order, 2, -1 do
     local j = rng_int(self.rng, i) + 1
     order[i], order[j] = order[j], order[i]
   end
-  for i, st in ipairs(order) do
-    local kw = (i == 1) and "if " or "elseif "
-    out[#out + 1] = kw .. S.svar .. " == " .. fmt_id(st.id) .. " then\n" .. st.code
+  for _, st in ipairs(order) do
+    out[#out + 1] = "if " .. dispatch_name .. " == " .. fmt_id(st.id)
+      .. " then " .. matched_name .. " = true\n" .. st.code .. "\nend"
   end
+
   if self.style == "guarded" then
-    out[#out + 1] = "else " .. S.svar .. " = " .. fmt_id(S.done) .. " end"
+    out[#out + 1] = "if not " .. matched_name .. " then " .. S.svar
+      .. " = " .. fmt_id(S.done) .. " end"
   else
-    out[#out + 1] = "else break end"
+    out[#out + 1] = "if not " .. matched_name .. " then break end"
   end
   if self.style == "repeat" then
     out[#out + 1] = "until false"
