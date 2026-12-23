@@ -1396,10 +1396,73 @@ function Flattener:_compile_stmt(S, s, next_id, ctx)
   error("cff: cannot flatten statement kind " .. tostring(k))
 end
 
+-- Render a scope without flattening its current lexical block structure.
+-- Used when flattening would hoist too many locals into one Luau function.
+function Flattener:render_plain_block(block)
+  local out = {}
+  for _, st in ipairs(block.stmts) do
+    out[#out + 1] = self:render_plain_stmt(st)
+  end
+  return table.concat(out, "\n")
+end
+
+function Flattener:render_plain_stmt(s)
+  local k = s.kind
+  if k == "local" then
+    local names, exprs = {}, {}
+    for _, n in ipairs(s.names) do
+      names[#names + 1] = n.name .. (n.typ and (": " .. n.typ) or "")
+    end
+    for _, e in ipairs(s.exprs) do exprs[#exprs + 1] = self:render_expr(e) end
+    return "local " .. table.concat(names, ", ")
+      .. (#exprs > 0 and (" = " .. table.concat(exprs, ", ")) or "")
+  elseif k == "localfunc" then
+    return "local function " .. s.name .. "(" .. self:render_params(s.func) .. ")"
+      .. (s.func.rettype and (": " .. s.func.rettype) or "")
+      .. "\n" .. self:flatten_scope(s.func.body, { loop_type = nil }) .. "\nend"
+  elseif k == "funcdecl" then
+    return self:render_funcdecl(s)
+  elseif k == "assign" then
+    local lhs, rhs = {}, {}
+    for _, e in ipairs(s.lhs) do lhs[#lhs + 1] = self:render_expr(e) end
+    for _, e in ipairs(s.rhs) do rhs[#rhs + 1] = self:render_expr(e) end
+    return table.concat(lhs, ", ") .. " " .. s.op .. " " .. table.concat(rhs, ", ")
+  elseif k == "call" then
+    return self:render_expr(s.expr)
+  elseif k == "return" then
+    local exprs = {}
+    for _, e in ipairs(s.exprs) do exprs[#exprs + 1] = self:render_expr(e) end
+    return #exprs > 0 and ("return " .. table.concat(exprs, ", ")) or "return"
+  elseif k == "break" then
+    return "break"
+  elseif k == "continue" then
+    return "continue"
+  elseif k == "if" then
+    local out = {}
+    for i, cl in ipairs(s.clauses) do
+      out[#out + 1] = (i == 1 and "if " or "elseif ")
+        .. self:render_expr(cl.cond) .. " then\n"
+        .. self:render_plain_block(cl.block)
+    end
+    if s.else_ then
+      out[#out + 1] = "else\n" .. self:render_plain_block(s.else_)
+    end
+    out[#out + 1] = "end"
+    return table.concat(out, "\n")
+  elseif k == "do" then
+    return "do\n" .. self:render_plain_block(s.block) .. "\nend"
+  elseif k == "while" or k == "repeat" or k == "fornum" or k == "forin" then
+    return self:render_loop_statement(s)
+  elseif k == "typealias" or k == "raw" then
+    return s.raw
+  end
+  error("cff: cannot plain-render statement kind " .. tostring(k))
+end
+
 function Flattener:flatten_scope(block, ctx)
   local S = self:new_state_scope(ctx)
   local entry = self:_compile_block(S, block, S.done, ctx or {})
-  if #S.states == 0 then
+  -- Luau permits at most 255 registers per function. Preserve lexical blocks\n  -- rather than hoisting a very large set of locals into one dispatcher.\n  if #S.hoisted >= 200 then\n    return self:render_plain_block(block)\n  end\n  if #S.states == 0 then
     return table.concat(S.pre, "\n")
   end
   S.global = (#S.hoisted >= 250)
