@@ -911,9 +911,19 @@ function M.compile_source(src, source_path)
   f:close()
   local binpath = temp_path("bc")
   local errpath = temp_path("err")
-  local cmd = string.format("%s --binary -O0 %s > %s 2> %s",
-    command_path(LUAU_COMPILE), command_path(source_path),
-    command_path(binpath), command_path(errpath))
+  local cmd
+  if package.config:sub(1, 1) == "\\" then
+    -- os.execute() passes this through cmd.exe /c. The extra outer quotes
+    -- are required when the command itself starts with a quoted executable
+    -- path, especially when the executable or temp directory contains spaces.
+    cmd = string.format('cmd /d /s /c ""%s" --binary -O0 %s > %s 2> %s"',
+      command_path(LUAU_COMPILE), command_path(source_path),
+      command_path(binpath), command_path(errpath))
+  else
+    cmd = string.format("%s --binary -O0 %s > %s 2> %s",
+      command_path(LUAU_COMPILE), command_path(source_path),
+      command_path(binpath), command_path(errpath))
+  end
   local ok, why, code = os.execute(cmd)
   local g = io.open(binpath, "rb")
   local data = g and g:read("*a") or ""
