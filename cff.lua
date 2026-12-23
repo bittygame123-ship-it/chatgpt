@@ -1462,7 +1462,9 @@ end
 function Flattener:flatten_scope(block, ctx)
   local S = self:new_state_scope(ctx)
   local entry = self:_compile_block(S, block, S.done, ctx or {})
-  -- Luau permits at most 255 registers per function. Preserve lexical blocks\n  -- rather than hoisting a very large set of locals into one dispatcher.\n  if #S.hoisted >= 200 then\n    return self:render_plain_block(block)\n  end\n  if #S.states == 0 then
+  -- Luau permits at most 255 registers per function. Preserve lexical blocks\n  -- rather than hoisting a very large set of locals into one dispatcher.
+  if #S.hoisted >= 200 then
+    return self:render_plain_block(block)\n  end\n  if #S.states == 0 then
     return table.concat(S.pre, "\n")
   end
   S.global = (#S.hoisted >= 250)
