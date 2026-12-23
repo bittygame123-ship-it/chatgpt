@@ -913,12 +913,16 @@ function M.compile_source(src, source_path)
   local errpath = temp_path("err")
   local cmd
   if package.config:sub(1, 1) == "\\" then
-    -- os.execute() passes this through cmd.exe /c. The extra outer quotes
-    -- are required when the command itself starts with a quoted executable
-    -- path, especially when the executable or temp directory contains spaces.
-    cmd = string.format('cmd /d /s /c "%s --binary -O0 %s > %s 2> %s"',
-      command_path(LUAU_COMPILE), command_path(source_path),
-      command_path(binpath), command_path(errpath))
+    -- cmd.exe needs the executable path quoted inside a single outer
+    -- command string. Do not pass already-quoted command_path() values here.
+    local function cmd_path(path)
+      path = tostring(path):gsub("\\", "/")
+      assert(not path:find('"', 1, true), "quotes are not supported in compiler paths")
+      return path
+    end
+    cmd = string.format('cmd /d /s /c ""%s" --binary -O0 "%s" > "%s" 2> "%s""',
+      cmd_path(LUAU_COMPILE), cmd_path(source_path),
+      cmd_path(binpath), cmd_path(errpath))
   else
     cmd = string.format("%s --binary -O0 %s > %s 2> %s",
       command_path(LUAU_COMPILE), command_path(source_path),
