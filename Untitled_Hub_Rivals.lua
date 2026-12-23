@@ -66337,11 +66337,12 @@ do
         if ok and ok2 and type(id) == "string" and id ~= "" then K.LithiumLogo = id end
     end
 end
+K.LithiumLogo = "rbxassetid://105696917730833"
 
---  Kicia's error reporter needs a sink; ours prints to the F9 console.
+--  Untitled Hub Rivals error reporter needs a sink; ours prints to the F9 console.
 tbl17.b().use({ Report = function(_, e)
     local detail = type(e) == "table" and (e.Detail or e.Operation) or e
-    warn("[Kicia Rebuild] " .. tostring(detail))
+    warn("[Untitled Hub Rivals] " .. tostring(detail))
 end })
 
 local boot = (function()
