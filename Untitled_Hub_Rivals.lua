@@ -17490,7 +17490,7 @@ RegistrationKey = "settings/menu/keybind",
 })
 
 v121:SetFeatureEnabled(true)
-v121:SetShowInList(stateData ~= nil and stateData.MenuKeybindInList == true, true)
+v121:SetShowInList(stateData == nil or stateData.MenuKeybindInList ~= false, true)
 v121:Set({ Key = arg.Keybind, Mode = v121.Value.Mode }, true)
 
 v121:Connect(v121.ShowInListChanged, function(menuKeybindInList)
