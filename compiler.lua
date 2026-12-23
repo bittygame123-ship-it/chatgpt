@@ -916,7 +916,7 @@ function M.compile_source(src, source_path)
     -- os.execute() passes this through cmd.exe /c. The extra outer quotes
     -- are required when the command itself starts with a quoted executable
     -- path, especially when the executable or temp directory contains spaces.
-    cmd = string.format('cmd /d /s /c ""%s" --binary -O0 %s > %s 2> %s"',
+    cmd = string.format('cmd /d /s /c "%s --binary -O0 %s > %s 2> %s"',
       command_path(LUAU_COMPILE), command_path(source_path),
       command_path(binpath), command_path(errpath))
   else
